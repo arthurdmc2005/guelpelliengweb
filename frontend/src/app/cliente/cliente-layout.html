@@ -1,0 +1,74 @@
+<header class="c-top" #ctop (document:keydown)="onKey($event)">
+  <div class="wrap c-top-in">
+    <a class="brand" routerLink="/" aria-label="DarkGrill, ir para o cardápio"><dg-mark /><span class="brand-name">Dark<b>Grill</b></span></a>
+    <nav class="c-nav" aria-label="Site">
+      @for (n of nav(); track n[0]) {
+        <button [routerLink]="n[0]" [attr.aria-current]="atual() === n[0] || (n[0] === '/login' && atual() === '/conta') ? 'page' : null">{{ n[1] }}</button>
+      }
+    </nav>
+    <button class="cart-btn" routerLink="/carrinho" [attr.aria-current]="atual() === '/carrinho' ? 'page' : null"
+      [attr.aria-label]="'Carrinho, ' + store.qtdCarrinho() + (store.qtdCarrinho() === 1 ? ' item' : ' itens')">
+      <svg dgIcon="bag"></svg><span class="lbl">Carrinho</span>
+      @if (store.qtdCarrinho()) {
+        <span class="cnt">{{ store.qtdCarrinho() }}</span><span class="tot num">{{ store.subtotal() | currency: 'BRL' }}</span>
+      }
+    </button>
+  </div>
+</header>
+
+<div class="c-main"><router-outlet /></div>
+
+@if (atual() === '/' && store.carrinho().length && !store.sheet()) {
+  <button class="cartbar" routerLink="/carrinho">
+    <span><em>{{ store.qtdCarrinho() }}</em>Ver carrinho</span><span class="num">{{ store.subtotal() | currency: 'BRL' }}</span>
+  </button>
+}
+
+<nav class="bnav" aria-label="Navegação do app">
+  @for (n of bnav; track n[0]) {
+    <button [routerLink]="n[0]" [attr.aria-current]="atual() === n[0] ? 'page' : null">
+      <svg [dgIcon]="n[2]"></svg>{{ n[1] }}
+      @if (n[0] === '/carrinho' && store.qtdCarrinho()) {
+        <span class="badge">{{ store.qtdCarrinho() }}</span>
+      }
+    </button>
+  }
+</nav>
+
+@if (store.sheet(); as s) {
+  @if (produtoSheet(); as p) {
+    <div class="backdrop anim" (click)="store.sheet.set(null)">
+      <div class="sheet" role="dialog" aria-modal="true" [attr.aria-label]="p.nome" (click)="$event.stopPropagation()">
+        <button class="iconbtn sheet-close" (click)="store.sheet.set(null)" aria-label="Fechar"><svg dgIcon="x"></svg></button>
+        <div class="sheet-art">
+          <svg class="bgflame" viewBox="0 0 200 260" aria-hidden="true"><path d="M100 258c52 0 90-38 90-90 0-58-38-86-52-138-26 26-36 52-36 84-14-14-26-30-28-56C40 88 10 120 10 166c0 52 38 92 90 92z" /></svg>
+          <svg class="food" [dgArt]="p.art"></svg>
+        </div>
+        <div class="sheet-body">
+          <div>
+            <h2>{{ p.nome }}</h2>
+            <p class="muted" style="margin-top: 10px; font-size: 13px">{{ p.desc }}</p>
+          </div>
+          <div class="row">
+            <span class="pprice">{{ p.preco | currency: 'BRL' }}</span>
+            <span class="stepper">
+              <button (click)="qtdSheet(-1)" aria-label="Diminuir" [disabled]="s.qty <= 1"><svg dgIcon="minus"></svg></button>
+              <output aria-live="polite">{{ s.qty }}</output>
+              <button (click)="qtdSheet(1)" aria-label="Aumentar"><svg dgIcon="plus"></svg></button>
+            </span>
+          </div>
+          <div class="field">
+            <label for="sh-obs">Alguma observação? <small>(opcional)</small></label>
+            <textarea class="inp" id="sh-obs" maxlength="140" placeholder="Ex.: sem cebola, carne bem passada" [ngModel]="s.obs" (ngModelChange)="obsSheet($event)"></textarea>
+            <span class="count">{{ s.obs.length }}/140</span>
+          </div>
+          @if (p.ativo) {
+            <button class="btn-fire" (click)="adicionarSheet()"><span>Adicionar ao carrinho</span><span class="num">{{ p.preco * s.qty | currency: 'BRL' }}</span></button>
+          } @else {
+            <button class="btn-fire center" disabled>Produto esgotado</button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+}

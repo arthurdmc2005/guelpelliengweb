@@ -1,0 +1,47 @@
+<header class="topbar" #topbar>
+  <div class="tb-brand">
+    <dg-mark />
+    <div><b>Dark<em>Grill</em></b><span>Sistema de delivery · Angular + NestJS</span></div>
+  </div>
+  <div class="seg" role="group" aria-label="Escolha a visão">
+    <button (click)="irModo('cliente')" [attr.aria-pressed]="modo() === 'cliente'"><svg dgIcon="phone"></svg>Cliente</button>
+    <button (click)="irModo('gestao')" [attr.aria-pressed]="modo() === 'gestao'"><svg dgIcon="monitor"></svg>Gestão</button>
+    <button (click)="irModo('cozinha')" [attr.aria-pressed]="modo() === 'cozinha'"><svg dgIcon="chef"></svg>Cozinha</button>
+  </div>
+  <button class="tb-map" (click)="store.mapa.set(true)"><svg dgIcon="map"></svg><span>Mapa de telas</span></button>
+</header>
+
+<div class="stage stage-{{ modo() }}" (document:keydown)="onKey($event)">
+  <router-outlet />
+
+  @if (store.mapa()) {
+    <div class="modal-bd anim" (click)="store.mapa.set(false)">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="map-t" (click)="$event.stopPropagation()" style="width: min(720px, 100%)">
+        <header>
+          <div class="row">
+            <h2 id="map-t">Mapa de telas</h2>
+            <button class="iconbtn" (click)="store.mapa.set(false)" aria-label="Fechar"><svg dgIcon="x"></svg></button>
+          </div>
+          <p style="margin-top: 6px; color: #ffe3d6; font-size: 14px">12 telas, ligadas aos requisitos levantados em 08/10/2026.</p>
+          <div class="flames"></div>
+        </header>
+        <div class="map-groups">
+          @for (g of grupos; track g.t) {
+            <div>
+              <h3>{{ g.t }}</h3>
+              <div class="map-grid">
+                @for (s of g.itens; track s[0]; let i = $index) {
+                  <button class="sbtn" (click)="abrirTela(s[0])">
+                    <span class="n">{{ g.inicio + i }}</span><b>{{ s[1] }}</b><span class="rf">{{ s[2] }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+<div class="gtoast" [class.show]="store.toastVisivel()" role="status" aria-live="polite">{{ store.toastMsg() }}</div>
