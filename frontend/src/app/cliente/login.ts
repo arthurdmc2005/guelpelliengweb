@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api } from '../core/api.service';
 import { Store } from '../core/store';
-import { first } from '../core/format';
+import { BAIRROS, first } from '../core/format';
 import type { Usuario } from '../core/models';
 import { SVG } from '../shared/svg.components';
 import { Band } from './ui';
@@ -61,10 +61,38 @@ const emailValido = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((v || ''
               <input class="inp" id="cd-senha" name="senha" type="password" autocomplete="new-password" [(ngModel)]="cd.senha" placeholder="Mínimo de 6 caracteres" [attr.aria-invalid]="err()['senha'] ? true : null" />
               @if (err()['senha']) { <span class="err">{{ err()['senha'] }}</span> }
             </div>
+            <h4 class="cd-end">Endereço de entrega</h4>
+            <div class="field">
+              <label for="cd-rua">Rua e número</label>
+              <input class="inp" id="cd-rua" name="rua" autocomplete="street-address" [(ngModel)]="cd.rua" placeholder="Rua da Glória, 215" [attr.aria-invalid]="err()['rua'] ? true : null" />
+              @if (err()['rua']) { <span class="err">{{ err()['rua'] }}</span> }
+            </div>
+            <div class="field">
+              <label for="cd-bairro">Bairro</label>
+              <select class="inp" id="cd-bairro" name="bairro" [(ngModel)]="cd.bairro" [attr.aria-invalid]="err()['bairro'] ? true : null">
+                <option value="">Selecione</option>
+                @for (b of bairros; track b) {
+                  <option [value]="b">{{ b }}</option>
+                }
+              </select>
+              @if (err()['bairro']) { <span class="err">{{ err()['bairro'] }}</span> }
+            </div>
+            <div class="field">
+              <label for="cd-comp">Complemento ou referência <small>(opcional)</small></label>
+              <input class="inp" id="cd-comp" name="comp" [(ngModel)]="cd.comp" placeholder="Casa azul, portão de madeira" />
+            </div>
             <button class="btn-fire center" type="submit">Criar conta</button>
           </form>
         }
         <p class="hint"><svg dgIcon="lock"></svg><span>Sua senha é guardada com criptografia no servidor (RNF03).</span></p>
+        <div class="demo" role="group" aria-labelledby="demo-titulo">
+          <p id="demo-titulo"><strong>Recurso de demonstração:</strong> preenche o e-mail e a senha de uma conta de teste. Depois é só clicar em Entrar.</p>
+          <div class="demo-contas">
+            @for (c of contasDemo; track c.email) {
+              <button class="btn-line" type="button" (click)="preencherDemo(c.email)">{{ c.rotulo }}</button>
+            }
+          </div>
+        </div>
       </div>
     </div>
   `,
@@ -76,7 +104,20 @@ export class Login {
   protected readonly aba = signal<'entrar' | 'criar'>('entrar');
   protected readonly err = signal<Record<string, string>>({});
   protected lg = { email: '', senha: '' };
-  protected cd = { nome: '', email: '', tel: '', senha: '' };
+
+  /** Contas criadas por `npm run db:seed-usuarios` no backend (senha demo1234). */
+  protected readonly contasDemo = [
+    { rotulo: 'Entrar como cliente', email: 'ana.souza@email.com' },
+    { rotulo: 'Entrar como gerente', email: 'carla@darkgrill.com' },
+    { rotulo: 'Entrar como cozinha', email: 'cozinha@darkgrill.com' },
+  ];
+
+  protected preencherDemo(email: string) {
+    this.trocar('entrar');
+    this.lg = { email, senha: 'demo1234' };
+  }
+  protected cd = { nome: '', email: '', tel: '', senha: '', rua: '', bairro: '', comp: '' };
+  protected readonly bairros = BAIRROS;
 
   protected trocar(a: 'entrar' | 'criar') {
     this.aba.set(a);
@@ -102,10 +143,14 @@ export class Login {
     if (!emailValido(f.email)) err['email'] = 'Informe um e-mail válido.';
     if (f.tel.replace(/\D/g, '').length < 10) err['tel'] = 'Informe o celular com DDD.';
     if (f.senha.length < 6) err['senha'] = 'Use pelo menos 6 caracteres.';
+    if (f.rua.trim().length < 5) err['rua'] = 'Informe a rua e o número.';
+    if (!f.bairro) err['bairro'] = 'Escolha o bairro.';
     this.err.set(err);
     if (Object.keys(err).length) return;
     try {
-      await this.concluir(await this.api.auth.cadastro(f));
+      // cliente + primeiro endereço: o backend grava os dois numa transação só
+      const { rua, bairro, comp, ...conta } = f;
+      await this.concluir(await this.api.auth.cadastro({ ...conta, endereco: { apelido: 'Casa', rua, bairro, comp } }));
     } catch (e) {
       this.err.set(this.store.erro(e));
     }
@@ -113,7 +158,9 @@ export class Login {
 
   private async concluir(u: Usuario) {
     await this.store.entrar(u);
-    const destino = this.store.pendente ?? '/';
+    // Sem rota pendente, cada papel cai na sua tela (só redireciona; as rotas não são protegidas).
+    const inicio = u.papel === 'gerente' ? '/gestao' : u.papel === 'cozinha' ? '/cozinha' : '/';
+    const destino = this.store.pendente ?? inicio;
     this.store.pendente = null;
     await this.router.navigateByUrl(destino);
     this.store.toast(`Olá, ${first(u.nome)}!`);

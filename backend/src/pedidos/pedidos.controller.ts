@@ -11,6 +11,12 @@ export class PedidosController {
     return this.service.listar(filtro);
   }
 
+  /** Precisa vir antes de ':id', senão "historico" seria lido como id de pedido. */
+  @Get('historico')
+  historico(@Query('periodo') periodo?: string) {
+    return this.service.historico(periodo);
+  }
+
   @Get(':id')
   buscar(@Param('id') id: string) {
     return this.service.buscar(id);

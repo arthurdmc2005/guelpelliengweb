@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
-import { MemoriaService } from './memoria.service.js';
+import { DbService } from './db.service.js';
 
-/** "Banco" em memória. Depois é só trocar pelo TypeORM/Prisma + Postgres. */
+/** Acesso ao PostgreSQL (Supabase). Global: qualquer service pode injetar o DbService. */
 @Global()
-@Module({ providers: [MemoriaService], exports: [MemoriaService] })
+@Module({ providers: [DbService], exports: [DbService] })
 export class DatabaseModule {}
