@@ -61,7 +61,8 @@ export class App {
   protected abrirTela(rota: string) {
     this.store.mapa.set(false);
     if (rota === 'produto') {
-      this.router.navigateByUrl('/').then(() => this.store.sheet.set({ id: 'p1', qty: 1, obs: '' }));
+      const p = this.store.produtos().find((x) => x.ativo);
+      this.router.navigateByUrl('/').then(() => p && this.store.sheet.set({ id: p.id, qty: 1, obs: '' }));
     } else this.router.navigateByUrl(rota);
   }
 

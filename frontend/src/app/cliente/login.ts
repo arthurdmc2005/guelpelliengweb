@@ -38,7 +38,6 @@ const emailValido = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((v || ''
               @if (err()['senha']) { <span class="err">{{ err()['senha'] }}</span> }
             </div>
             <button class="btn-fire center" type="submit">Entrar</button>
-            <button class="link" type="button" (click)="demo()" style="justify-self: center">Usar conta de demonstração</button>
           </form>
         } @else {
           <form class="box" (ngSubmit)="cadastrar()" novalidate>
@@ -82,9 +81,6 @@ export class Login {
   protected trocar(a: 'entrar' | 'criar') {
     this.aba.set(a);
     this.err.set({});
-  }
-  protected demo() {
-    this.lg = { email: 'ana.souza@email.com', senha: 'demo1234' };
   }
 
   protected async entrar() {

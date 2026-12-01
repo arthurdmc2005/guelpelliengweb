@@ -25,10 +25,8 @@ npm install
 npm start          # o proxy.conf.json manda /api para o backend
 ```
 
-Conta de demonstração: `ana.souza@email.com` / `demo1234`.
-
-> **Sem banco por enquanto:** os dados ficam na memória do backend. Reiniciar o backend volta
-> tudo para os dados de exemplo. No front nada é salvo no navegador: dar F5 zera carrinho e login.
+> **Sem banco por enquanto:** o sistema começa vazio (sem categorias, produtos, contas ou pedidos)
+> e os dados ficam na memória do backend. Reiniciar o backend apaga tudo. No front nada é salvo no navegador: dar F5 zera carrinho e login.
 
 ## Endpoints (CRUD)
 
