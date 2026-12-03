@@ -1,8 +1,4 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-
-/** Gera um id curto. Quando entrar o Postgres, o banco passa a gerar os ids. */
-export const novoId = (prefixo = '') => prefixo + randomUUID().replace(/-/g, '').slice(0, 8);
 
 export function existe<T>(item: T | undefined, nome: string): T {
   if (!item) throw new NotFoundException(`${nome} não encontrado(a).`);
