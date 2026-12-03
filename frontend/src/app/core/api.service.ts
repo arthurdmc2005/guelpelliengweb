@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
-import type { Categoria, Endereco, Pagamento, Pedido, Produto, StatusPedido, Usuario } from './models';
+import type { Categoria, Endereco, HistoricoVendas, Pagamento, Pedido, Produto, StatusPedido, Usuario } from './models';
 
 /**
  * Todas as chamadas ao backend NestJS.
@@ -55,7 +55,7 @@ export class Api {
   // ---------- autenticação e usuários ----------
   auth = {
     login: (email: string, senha: string) => this.call(this.http.post<Usuario>(`${API}/auth/login`, { email, senha })),
-    cadastro: (dto: { nome: string; email: string; tel: string; senha: string }) => this.call(this.http.post<Usuario>(`${API}/auth/cadastro`, dto)),
+    cadastro: (dto: { nome: string; email: string; tel: string; senha: string; endereco?: Partial<Endereco> }) => this.call(this.http.post<Usuario>(`${API}/auth/cadastro`, dto)),
   };
 
   usuarios = {
@@ -80,6 +80,8 @@ export class Api {
       return this.call(this.http.get<Pedido[]>(`${API}/pedidos`, { params }));
     },
     buscar: (id: string) => this.call(this.http.get<Pedido>(`${API}/pedidos/${id}`)),
+    /** Histórico de vendas calculado no banco (JOIN + GROUP BY). */
+    historico: (periodo: 'hoje' | '7' | 'todos') => this.call(this.http.get<HistoricoVendas>(`${API}/pedidos/historico`, { params: { periodo } })),
     criar: (dto: { usuarioId: string; enderecoId: string; pay: Pagamento; troco: string; itens: { pid: string; qty: number; obs: string }[] }) =>
       this.call(this.http.post<Pedido>(`${API}/pedidos`, dto)),
     atualizar: (id: string, dto: { status?: StatusPedido }) => this.call(this.http.patch<Pedido>(`${API}/pedidos/${id}`, dto)),

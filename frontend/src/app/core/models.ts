@@ -18,11 +18,14 @@ export interface Produto {
   art: string;
 }
 
+export type Papel = 'cliente' | 'gerente' | 'cozinha';
+
 export interface Usuario {
   id: string;
   nome: string;
   email: string;
   tel: string;
+  papel?: Papel;
 }
 
 export interface Endereco {
@@ -44,6 +47,7 @@ export interface ItemPedido {
   preco: number;
   qty: number;
   obs: string;
+  art?: string;
 }
 
 export interface Pedido {
@@ -69,4 +73,12 @@ export interface ItemCarrinho {
   pid: string;
   qty: number;
   obs: string;
+}
+
+/** GET /api/pedidos/historico: tudo calculado no banco. */
+export interface HistoricoVendas {
+  periodo: 'hoje' | '7' | 'todos';
+  resumo: { entregues: number; cancelados: number; faturamento: number; ticketMedio: number };
+  pedidos: Pedido[];
+  maisVendidos: { produto: string; categoria: string; art: string; unidades: number; receita: number }[];
 }

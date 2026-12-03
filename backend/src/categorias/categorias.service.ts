@@ -1,64 +1,110 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { Categoria } from '../common/entidades.js';
-import { existe, novoId, texto, validar } from '../common/util.js';
-import { MemoriaService } from '../database/memoria.service.js';
+import { existe, texto, validar } from '../common/util.js';
+import { DbService, traduzirErro } from '../database/db.service.js';
 
 export interface CategoriaDto {
   nome?: string;
   ativo?: boolean;
 }
 
+const COLUNAS = 'id, nome, ativo, ordem';
+
 @Injectable()
 export class CategoriasService {
-  constructor(private readonly db: MemoriaService) {}
+  constructor(private readonly db: DbService) {}
 
-  /** Lista na ordem do cardápio, com a contagem de produtos. */
+  /** Lista na ordem do cardápio, com a contagem de produtos (LEFT JOIN + GROUP BY). */
   listar(apenasAtivas = false) {
-    return [...this.db.categorias]
-      .filter((c) => !apenasAtivas || c.ativo)
-      .sort((a, b) => a.ordem - b.ordem)
-      .map((c) => ({ ...c, totalProdutos: this.db.produtos.filter((p) => p.cat === c.id).length }));
+    return this.db.query<Categoria & { totalProdutos: number }>(
+      `SELECT c.id, c.nome, c.ativo, c.ordem, COUNT(p.id)::int AS "totalProdutos"
+         FROM categorias c
+         LEFT JOIN produtos p ON p.categoria_id = c.id
+        WHERE ($1::boolean = false OR c.ativo)
+        GROUP BY c.id
+        ORDER BY c.ordem, c.nome`,
+      [apenasAtivas],
+    );
   }
 
-  buscar(id: string) {
-    return existe(this.db.categorias.find((c) => c.id === id), 'Categoria');
+  async buscar(id: string) {
+    const [cat] = await this.db.query<Categoria>(`SELECT ${COLUNAS} FROM categorias WHERE id = $1`, [id]);
+    return existe(cat, 'Categoria');
   }
 
-  criar(dto: CategoriaDto): Categoria {
+  async criar(dto: CategoriaDto): Promise<Categoria> {
     const nome = texto(dto.nome);
     validar({ nome: nome.length < 3 && 'Use pelo menos 3 letras.' });
-    const ordem = Math.max(-1, ...this.db.categorias.map((c) => c.ordem)) + 1;
-    const cat: Categoria = { id: novoId('c'), nome, ativo: dto.ativo ?? true, ordem };
-    this.db.categorias.push(cat);
+    const [cat] = await this.db.query<Categoria>(
+      `INSERT INTO categorias (nome, ativo, ordem)
+       VALUES ($1, $2, (SELECT COALESCE(MAX(ordem), -1) + 1 FROM categorias))
+       RETURNING ${COLUNAS}`,
+      [nome, dto.ativo ?? true],
+    );
     return cat;
   }
 
-  atualizar(id: string, dto: CategoriaDto): Categoria {
-    const cat = this.buscar(id);
+  async atualizar(id: string, dto: CategoriaDto): Promise<Categoria> {
+    let nome: string | null = null;
     if (dto.nome !== undefined) {
-      const nome = texto(dto.nome);
+      nome = texto(dto.nome);
       validar({ nome: nome.length < 3 && 'Use pelo menos 3 letras.' });
-      cat.nome = nome;
     }
-    if (dto.ativo !== undefined) cat.ativo = !!dto.ativo;
-    return cat;
+    const ativo = dto.ativo === undefined ? null : !!dto.ativo;
+    // COALESCE($2, nome): se o campo não veio (null), mantém o valor atual
+    const [cat] = await this.db.query<Categoria>(
+      `UPDATE categorias
+          SET nome = COALESCE($2, nome), ativo = COALESCE($3, ativo)
+        WHERE id = $1
+       RETURNING ${COLUNAS}`,
+      [id, nome, ativo],
+    );
+    return existe(cat, 'Categoria');
   }
 
-  /** Sobe (-1) ou desce (+1) a categoria na ordem do cardápio. */
-  mover(id: string, direcao: number) {
-    const lista = [...this.db.categorias].sort((a, b) => a.ordem - b.ordem);
-    const i = lista.findIndex((c) => c.id === id);
-    if (i < 0) this.buscar(id);
-    const j = i + (direcao < 0 ? -1 : 1);
-    if (j >= 0 && j < lista.length) [lista[i].ordem, lista[j].ordem] = [lista[j].ordem, lista[i].ordem];
+  /**
+   * Sobe (-1) ou desce (+1) a categoria na ordem do cardápio: troca a "ordem"
+   * dela com a da vizinha. São DOIS UPDATEs que precisam acontecer juntos,
+   * então usamos uma transação explícita, escrita passo a passo:
+   *   BEGIN → SELECT ... FOR UPDATE → UPDATE → UPDATE → COMMIT  (ou ROLLBACK se der erro)
+   */
+  async mover(id: string, direcao: number) {
+    const conexao = await this.db.conectar(); // a transação inteira usa ESTA conexão
+    try {
+      await conexao.query('BEGIN');
+
+      // FOR UPDATE trava as linhas até o COMMIT: dois cliques ao mesmo tempo
+      // não conseguem embaralhar a ordem.
+      const { rows } = await conexao.query<{ id: string; ordem: number }>(
+        'SELECT id, ordem FROM categorias ORDER BY ordem, nome FOR UPDATE',
+      );
+      const i = rows.findIndex((c) => c.id === id);
+      existe(rows[i], 'Categoria');
+      const j = i + (direcao < 0 ? -1 : 1);
+
+      if (j >= 0 && j < rows.length) {
+        await conexao.query('UPDATE categorias SET ordem = $2 WHERE id = $1', [rows[i].id, rows[j].ordem]);
+        await conexao.query('UPDATE categorias SET ordem = $2 WHERE id = $1', [rows[j].id, rows[i].ordem]);
+      }
+
+      await conexao.query('COMMIT'); // grava os dois UPDATEs de uma vez
+    } catch (e) {
+      await conexao.query('ROLLBACK').catch(() => undefined); // desfaz o que tiver sido feito
+      throw traduzirErro(e);
+    } finally {
+      conexao.release(); // devolve a conexão ao pool
+    }
     return this.listar();
   }
 
-  remover(id: string) {
-    this.buscar(id);
-    if (this.db.produtos.some((p) => p.cat === id))
-      throw new ConflictException('Esta categoria ainda tem produtos. Mova ou exclua os produtos antes.');
-    this.db.categorias = this.db.categorias.filter((c) => c.id !== id);
+  async remover(id: string) {
+    await this.buscar(id);
+    const [{ total }] = await this.db.query<{ total: number }>(
+      'SELECT COUNT(*)::int AS total FROM produtos WHERE categoria_id = $1',
+      [id],
+    );
+    if (total > 0) throw new ConflictException('Esta categoria ainda tem produtos. Mova ou exclua os produtos antes.');
+    await this.db.query('DELETE FROM categorias WHERE id = $1', [id]);
     return { ok: true };
   }
 }

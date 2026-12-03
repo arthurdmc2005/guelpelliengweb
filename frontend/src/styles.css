@@ -236,6 +236,10 @@ textarea.inp { resize: vertical; min-height: 84px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .newaddr { border: 1px dashed var(--line-2); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
 .newaddr h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.cd-end { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
+.top5 { display: grid; gap: 8px; margin-bottom: 18px; }
+.top5 li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.top5 .art svg { width: 28px; height: 28px; }
 
 /* acompanhamento */
 .steps { display: grid; }
@@ -253,6 +257,7 @@ textarea.inp { resize: vertical; min-height: 84px; }
 .demo { border: 1px dashed var(--char-3); border-radius: 16px; padding: 16px; display: grid; gap: 12px; font-size: 12.5px; background: var(--paper); color: var(--char-2); }
 .demo strong { color: var(--char); }
 .demo .btn-line { justify-self: start; }
+.demo-contas { display: flex; flex-wrap: wrap; gap: 8px; }
 .cancel-box { background: var(--bad-soft); color: var(--bad); border-radius: 14px; padding: 14px 16px; font-weight: 700; font-size: 13px; }
 .olist { display: grid; gap: 8px; }
 .olink { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--paper); text-align: left; width: 100%; }
